@@ -1,9 +1,10 @@
 // ================== CONFIG ==================
 // If you serve the frontend from Go (http://localhost:8080), use "/tasks" instead.
- const API =
+ // Uses the local API on your computer and the deployed API in production.
+const API =
   location.hostname === "localhost" || location.hostname === "127.0.0.1"
     ? "http://localhost:8080/tasks"
-    : "https://your-api.onrender.com/tasks";
+    : "https://task-manager-1-yija.onrender.com/tasks";
 
 // ================== HELPERS ==================
 const $ = (id) => document.getElementById(id);
