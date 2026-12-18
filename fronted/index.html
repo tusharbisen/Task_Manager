@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task Manager</title>
+  <style>
+    /* ---------- Theme colors ---------- */
+    :root {
+      --bg: #f3f5fb;
+      --card: #ffffff;
+      --text: #1e2340;
+      --muted: #6b7194;
+      --border: #e3e7f4;
+      --primary: #5b5ef4;
+      --primary-dark: #4547d6;
+      --pending: #f59e0b;
+      --progress: #3b82f6;
+      --done: #10b981;
+      --danger: #ef4444;
+      --shadow: 0 8px 30px rgba(40, 50, 120, 0.08);
+      --radius: 16px;
+    }
+    [data-theme="dark"] {
+      --bg: #0f1224;
+      --card: #181c36;
+      --text: #eef0ff;
+      --muted: #9aa0c7;
+      --border: #2a2f55;
+      --shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      transition: background .3s, color .3s;
+    }
+
+    /* ---------- Hero header ---------- */
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #5b5ef4, #7c4dff 55%, #22d3ee);
+      color: #fff;
+      padding: 36px 20px 90px;
+      text-align: center;
+    }
+    .hero::before, .hero::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.12);
+      animation: float 8s ease-in-out infinite;
+    }
+    .hero::before { width: 220px; height: 220px; top: -80px; left: -60px; }
+    .hero::after  { width: 160px; height: 160px; bottom: -60px; right: 8%; animation-delay: -3s; }
+
+    .logo { display: inline-flex; align-items: center; gap: 14px; position: relative; z-index: 1; }
+    .logo-icon {
+      width: 62px; height: 62px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 18px;
+      display: grid; place-items: center;
+      backdrop-filter: blur(6px);
+      animation: pop .6s cubic-bezier(.2, 1.4, .4, 1) both;
+    }
+    .logo-icon svg { width: 36px; height: 36px; }
+    .check-path { stroke-dasharray: 30; stroke-dashoffset: 30; animation: draw 1.2s .5s ease forwards, redraw 5s 3s ease-in-out infinite; }
+    .hero h1 { margin: 0; font-size: 2.2rem; letter-spacing: .5px; }
+    .tagline {
+      position: relative; z-index: 1;
+      margin: 10px 0 0;
+      opacity: .92;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .gear { width: 18px; height: 18px; animation: spin 4s linear infinite; }
+
+    .theme-toggle {
+      position: absolute; top: 16px; right: 16px; z-index: 2;
+      border: 0; cursor: pointer;
+      width: 42px; height: 42px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.2); color: #fff; font-size: 18px;
+      transition: transform .3s, background .2s;
+    }
+    .theme-toggle:hover { transform: rotate(25deg) scale(1.08); background: rgba(255, 255, 255, 0.32); }
+
+    /* ---------- Layout ---------- */
+    .container { max-width: 980px; margin: -60px auto 40px; padding: 0 16px; position: relative; z-index: 2; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      transition: background .3s, border-color .3s, box-shadow .3s;
+    }
+
+    /* ---------- Stats ---------- */
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+    .stat { padding: 16px; display: flex; align-items: center; gap: 12px; animation: fadeUp .5s both; transition: transform .2s; }
+    .stat:hover { transform: translateY(-4px); }
+    .stat:nth-child(2) { animation-delay: .08s; } .stat:nth-child(3) { animation-delay: .16s; } .stat:nth-child(4) { animation-delay: .24s; }
+    .stat-dot { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; color: #fff; }
+    .stat-num { font-size: 1.6rem; font-weight: 700; line-height: 1; }
+    .stat-label { font-size: .8rem; color: var(--muted); margin-top: 4px; }
+    .bg-total { background: var(--primary); } .bg-pending { background: var(--pending); }
+    .bg-progress { background: var(--progress); } .bg-done { background: var(--done); }
+
+    .progress-card { padding: 16px 20px; margin-bottom: 18px; animation: fadeUp .5s .3s both; }
+    .progress-head { display: flex; justify-content: space-between; font-size: .9rem; margin-bottom: 10px; }
+    .bar { height: 12px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .bar-fill {
+      height: 100%; width: 0;
+      background: linear-gradient(90deg, #10b981, #22d3ee, #10b981);
+      background-size: 200% 100%;
+      border-radius: 99px;
+      transition: width .8s cubic-bezier(.2, .8, .2, 1);
+      animation: shimmer 2.5s linear infinite;
+    }
+
+    /* ---------- Form ---------- */
+    .form-card { padding: 22px; margin-bottom: 22px; animation: fadeUp .5s .35s both; transition: box-shadow .3s, border-color .3s; }
+    .form-card.editing { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(91, 94, 244, 0.18), var(--shadow); }
+    .form-card h2 { margin: 0 0 4px; font-size: 1.2rem; display: flex; align-items: center; gap: 8px; }
+    .hint { color: var(--muted); font-size: .85rem; margin: 0 0 16px; }
+    .grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field.full { grid-column: 1 / -1; }
+    label { font-size: .82rem; font-weight: 600; color: var(--muted); }
+    input, textarea, select {
+      width: 100%;
+      font: inherit; color: var(--text);
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      transition: border-color .2s, box-shadow .2s, background .3s;
+    }
+    textarea { resize: vertical; min-height: 80px; }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(91, 94, 244, 0.15); }
+    .field-error { color: var(--danger); font-size: .8rem; min-height: 1em; }
+    .form-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+
+    /* ---------- Buttons ---------- */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      border: 0; cursor: pointer;
+      font: inherit; font-weight: 600; font-size: .9rem;
+      padding: 11px 20px; border-radius: 10px;
+      transition: transform .15s, box-shadow .2s, background .2s, opacity .2s;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn:active { transform: translateY(0) scale(.97); }
+    .btn:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+    .btn-primary { background: linear-gradient(135deg, var(--primary), #7c4dff); color: #fff; box-shadow: 0 6px 16px rgba(91, 94, 244, 0.35); }
+    .btn-primary:hover { box-shadow: 0 10px 22px rgba(91, 94, 244, 0.45); }
+    .btn-ghost { background: var(--bg); color: var(--text); border: 1.5px solid var(--border); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn svg { width: 16px; height: 16px; }
+    .spinner { width: 16px; height: 16px; border: 2px solid rgba(255, 255, 255, 0.5); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+
+    /* ---------- Toolbar ---------- */
+    .toolbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+    .search { flex: 1; min-width: 200px; position: relative; }
+    .search input { padding-left: 38px; background: var(--card); }
+    .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      border: 1.5px solid var(--border); background: var(--card); color: var(--text);
+      padding: 8px 14px; border-radius: 99px; cursor: pointer;
+      font: inherit; font-size: .85rem; font-weight: 600;
+      transition: all .2s;
+    }
+    .chip:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .chip small { opacity: .75; margin-left: 4px; }
+
+    /* ---------- Task cards ---------- */
+    .tasks { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+    .task-card {
+      padding: 18px; position: relative; overflow: hidden;
+      border-left: 5px solid var(--pending);
+      animation: fadeUp .45s both;
+      transition: transform .2s, box-shadow .2s;
+    }
+    .task-card:hover { transform: translateY(-5px); box-shadow: 0 14px 34px rgba(40, 50, 120, 0.16); }
+    .task-card.pending { border-left-color: var(--pending); }
+    .task-card.in_progress { border-left-color: var(--progress); }
+    .task-card.completed { border-left-color: var(--done); }
+    .task-card.completed h3 { text-decoration: line-through; opacity: .65; }
+    .task-card.removing { animation: slideOut .35s forwards; }
+    .task-card.just-updated { animation: flash 1s; }
+
+    .task-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+    .task-card h3 { margin: 0; font-size: 1.05rem; word-break: break-word; }
+    .badge { font-size: .7rem; font-weight: 700; padding: 4px 10px; border-radius: 99px; white-space: nowrap; color: #fff; }
+    .badge.pending { background: var(--pending); } .badge.in_progress { background: var(--progress); } .badge.completed { background: var(--done); }
+    .badge.in_progress::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #fff; animation: pulse 1.2s infinite; }
+    .task-desc { color: var(--muted); font-size: .9rem; margin: 10px 0; min-height: 1.2em; word-break: break-word; }
+    .meta { display: flex; gap: 8px; flex-wrap: wrap; font-size: .78rem; color: var(--muted); margin-bottom: 12px; }
+    .meta .overdue { color: var(--danger); font-weight: 700; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .act {
+      display: inline-flex; align-items: center; gap: 5px;
+      border: 1.5px solid var(--border); background: var(--bg); color: var(--text);
+      padding: 7px 11px; border-radius: 9px; cursor: pointer;
+      font: inherit; font-size: .8rem; font-weight: 600;
+      transition: all .2s;
+    }
+    .act svg { width: 14px; height: 14px; }
+    .act:hover { transform: translateY(-2px); }
+    .act.start:hover { background: var(--progress); border-color: var(--progress); color: #fff; }
+    .act.done:hover  { background: var(--done); border-color: var(--done); color: #fff; }
+    .act.edit:hover  { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .act.del:hover   { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+    /* ---------- Empty + skeleton ---------- */
+    .empty { grid-column: 1 / -1; text-align: center; padding: 50px 20px; color: var(--muted); animation: fadeUp .5s both; }
+    .empty svg { width: 90px; height: 90px; margin-bottom: 10px; animation: bob 3s ease-in-out infinite; }
+    .empty h3 { margin: 0 0 6px; color: var(--text); }
+    .skeleton { height: 150px; background: linear-gradient(90deg, var(--card) 25%, var(--border) 50%, var(--card) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+
+    /* ---------- Toasts ---------- */
+    #toasts { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 10px; z-index: 50; }
+    .toast {
+      background: var(--card); color: var(--text);
+      border: 1px solid var(--border); border-left: 5px solid var(--done);
+      padding: 12px 16px; border-radius: 12px; box-shadow: var(--shadow);
+      min-width: 240px; font-size: .9rem; animation: toastIn .35s both;
+    }
+    .toast.error { border-left-color: var(--danger); }
+    .toast.out { animation: toastOut .3s forwards; }
+
+    /* ---------- Modal ---------- */
+    .overlay { position: fixed; inset: 0; background: rgba(10, 12, 30, 0.55); display: none; place-items: center; z-index: 60; backdrop-filter: blur(3px); padding: 16px; }
+    .overlay.open { display: grid; animation: fade .2s both; }
+    .modal { padding: 26px; max-width: 400px; width: 100%; text-align: center; animation: pop .35s cubic-bezier(.2, 1.4, .4, 1) both; }
+    .modal .warn { font-size: 42px; }
+    .modal h3 { margin: 8px 0; }
+    .modal p { color: var(--muted); margin: 0 0 20px; word-break: break-word; }
+    .modal .row { display: flex; gap: 10px; justify-content: center; }
+
+    /* ---------- Animations ---------- */
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes pop { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: scale(1); } }
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(22px); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    @keyframes redraw { 0%, 70% { stroke-dashoffset: 0; } 85% { stroke-dashoffset: 30; } 100% { stroke-dashoffset: 0; } }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .4; transform: scale(.7); } }
+    @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+    @keyframes slideOut { to { opacity: 0; transform: translateX(60px) scale(.9); } }
+    @keyframes flash { 0% { box-shadow: 0 0 0 0 rgba(91, 94, 244, 0.6); } 100% { box-shadow: 0 0 0 18px rgba(91, 94, 244, 0); } }
+    @keyframes toastIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+    @keyframes toastOut { to { opacity: 0; transform: translateX(40px); } }
+
+    @media (max-width: 720px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .grid-form { grid-template-columns: 1fr; }
+      .hero h1 { font-size: 1.7rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== Header ===== -->
+  <header class="hero">
+    <button class="theme-toggle" id="themeToggle" title="Switch theme" aria-label="Switch theme">🌙</button>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="3" width="16" height="18" rx="3"></rect>
+          <path class="check-path" d="M8.5 12.5l2.5 2.5 4.5-5.5"></path>
+        </svg>
+      </div>
+      <h1>Task Manager</h1>
+    </div>
+    <p class="tagline">
+      <svg class="gear" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path>
+      </svg>
+      Plan it. Track it. Get it done.
+    </p>
+  </header>
+
+  <main class="container">
+
+    <!-- ===== Stats ===== -->
+    <section class="stats">
+      <div class="card stat"><div class="stat-dot bg-total">📋</div><div><div class="stat-num" id="statTotal">0</div><div class="stat-label">Total tasks</div></div></div>
+      <div class="card stat"><div class="stat-dot bg-pending">⏳</div><div><div class="stat-num" id="statPending">0</div><div class="stat-label">Pending</div></div></div>
+      <div class="card stat"><div class="stat-dot bg-progress">⚙️</div><div><div class="stat-num" id="statProgress">0</div><div class="stat-label">In progress</div></div></div>
+      <div class="card stat"><div class="stat-dot bg-done">✅</div><div><div class="stat-num" id="statDone">0</div><div class="stat-label">Completed</div></div></div>
+    </section>
+
+    <section class="card progress-card">
+      <div class="progress-head"><strong>Overall progress</strong><span id="progressText">0%</span></div>
+      <div class="bar"><div class="bar-fill" id="barFill"></div></div>
+    </section>
+
+    <!-- ===== Add / Edit form ===== -->
+    <section class="card form-card" id="formCard">
+      <h2 id="formTitle">➕ Add a new task</h2>
+      <p class="hint" id="formHint">Fill in the details below and press "Add Task".</p>
+
+      <form id="taskForm" novalidate>
+        <input type="hidden" id="taskId">
+        <div class="grid-form">
+          <div class="field full">
+            <label for="title">Title *</label>
+            <input type="text" id="title" placeholder="e.g. Prepare project report" maxlength="200" autocomplete="off">
+            <span class="field-error" id="titleError"></span>
+          </div>
+
+          <div class="field full">
+            <label for="description">Description</label>
+            <textarea id="description" placeholder="Add some details (optional)" maxlength="1000"></textarea>
+          </div>
+
+          <div class="field">
+            <label for="status">Status</label>
+            <select id="status">
+              <option value="pending">⏳ Pending</option>
+              <option value="in_progress">⚙️ In progress</option>
+              <option value="completed">✅ Completed</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="dueDate">Due date (optional)</label>
+            <input type="datetime-local" id="dueDate">
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="submitBtn">Add Task</button>
+          <button type="button" class="btn btn-ghost" id="cancelBtn" style="display:none">Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ===== Search + filters ===== -->
+    <section class="toolbar">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg>
+        <input type="search" id="search" placeholder="Search tasks...">
+      </div>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <!-- ===== Task list ===== -->
+    <section class="tasks" id="taskList"></section>
+  </main>
+
+  <div id="toasts"></div>
+
+  <!-- ===== Delete confirmation ===== -->
+  <div class="overlay" id="overlay">
+    <div class="card modal">
+      <div class="warn">🗑️</div>
+      <h3>Delete this task?</h3>
+      <p id="modalText"></p>
+      <div class="row">
+        <button class="btn btn-ghost" id="modalCancel">Keep it</button>
+        <button class="btn btn-danger" id="modalConfirm">Yes, delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="index.js"></script>
+</body>
+</html>
