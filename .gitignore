@@ -1,0 +1,7 @@
+@"
+.env
+*.exe
+*.log
+.vscode/
+.idea/
+"@ | Out-File -Encoding utf8 .gitignore
